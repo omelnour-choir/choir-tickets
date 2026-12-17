@@ -1,11 +1,26 @@
 {
   "version": 2,
-  "outputDirectory": "public",
+  "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/admin", "destination": "/index.html" },
-    { "source": "/ticket", "destination": "/index.html" },
-    { "source": "/seats", "destination": "/index.html" },
-    { "source": "/details", "destination": "/index.html" },
-    { "source": "/pay", "destination": "/index.html" }
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ticket",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/seats",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/details",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/pay",
+      "destination": "/index.html"
+    }
   ]
 }

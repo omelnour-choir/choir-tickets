@@ -2,3 +2,5 @@ node_modules
 demo-data
 logs
 *.db
+.vercel
+.env*
