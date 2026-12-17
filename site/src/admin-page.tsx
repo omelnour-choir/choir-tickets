@@ -1,7 +1,72 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link } from '@instinct/files';
 import { api } from './api';
 import { PART_BY_ID, ui, type Lang } from './data';
+
+/* every password field gets an eye: tap it to read what you typed before you send it */
+function PasswordInput({
+    value,
+    onChange,
+    lang,
+    autoComplete,
+    placeholder,
+    ariaLabel,
+    onKeyDown,
+}: {
+    value: string;
+    onChange: (value: string) => void;
+    lang: Lang;
+    autoComplete?: string;
+    placeholder?: string;
+    ariaLabel?: string;
+    onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+}) {
+    const [shown, setShown] = useState(false);
+    const label = shown
+        ? lang === 'ar'
+            ? 'اخفي كلمة السر'
+            : 'Hide password'
+        : lang === 'ar'
+          ? 'اظهر كلمة السر'
+          : 'Show password';
+    return (
+        <span className="coral-pass">
+            <input
+                type={shown ? 'text' : 'password'}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                autoComplete={autoComplete}
+                placeholder={placeholder}
+                aria-label={ariaLabel}
+                onKeyDown={onKeyDown}
+                spellCheck={false}
+            />
+            <button
+                type="button"
+                className="coral-pass-eye"
+                aria-label={label}
+                title={label}
+                aria-pressed={shown}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setShown((current) => !current)}
+            >
+                {shown ? (
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 3l18 18" />
+                        <path d="M10.6 10.6a2 2 0 002.8 2.8" />
+                        <path d="M9.4 5.6A9.9 9.9 0 0112 5.3c5 0 8.6 4 9.7 6.7a12 12 0 01-2.5 3.5" />
+                        <path d="M6.3 7.3A12.6 12.6 0 002.3 12c1.1 2.7 4.7 6.7 9.7 6.7 1.4 0 2.6-.3 3.7-.8" />
+                    </svg>
+                ) : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M2.3 12C3.4 9.3 7 5.3 12 5.3s8.6 4 9.7 6.7c-1.1 2.7-4.7 6.7-9.7 6.7S3.4 14.7 2.3 12z" />
+                        <circle cx="12" cy="12" r="3.1" />
+                    </svg>
+                )}
+            </button>
+        </span>
+    );
+}
 
 export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => void }) {
     const t = (ar: string, en: string) => (lang === 'ar' ? ar : en);
@@ -108,11 +173,11 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                     </p>
                     <label className="coral-field">
                         <span className="coral-field-label">{t('كلمة السر', 'Password')}</span>
-                        <input type="password" autoComplete="new-password" value={setupPass} onChange={(e) => setSetupPass(e.target.value)} />
+                        <PasswordInput lang={lang} autoComplete="new-password" value={setupPass} onChange={setSetupPass} />
                     </label>
                     <label className="coral-field">
                         <span className="coral-field-label">{t('تاني مرة', 'Once more')}</span>
-                        <input type="password" autoComplete="new-password" value={setupPass2} onChange={(e) => setSetupPass2(e.target.value)} />
+                        <PasswordInput lang={lang} autoComplete="new-password" value={setupPass2} onChange={setSetupPass2} />
                     </label>
                     <p className="coral-note">
                         {t('12 حرف على الأقل، وفيهم حرف ورقم.', 'At least 12 characters, with a letter and a number.')}
@@ -163,11 +228,11 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                     </label>
                     <label className="coral-field">
                         <span className="coral-field-label">{ui('adminPass', lang)}</span>
-                        <input
-                            type="password"
+                        <PasswordInput
+                            lang={lang}
                             autoComplete="current-password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={setPassword}
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter' && username.trim() && password) void signIn();
                             }}
@@ -330,12 +395,12 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                         autoComplete="off"
                         onChange={(e) => setNewUser(e.target.value)}
                     />
-                    <input
-                        type="password"
+                    <PasswordInput
+                        lang={lang}
                         value={newPass}
                         placeholder={t('كلمة سر مؤقتة', 'Temporary password')}
                         autoComplete="new-password"
-                        onChange={(e) => setNewPass(e.target.value)}
+                        onChange={setNewPass}
                     />
                     <button type="button" className="coral-cta is-compact" disabled={busy || !newUser.trim() || !newPass} onClick={addAdmin}>
                         {ui('adminAddCta', lang)}

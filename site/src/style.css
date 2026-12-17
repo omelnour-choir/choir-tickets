@@ -2731,3 +2731,72 @@
 .coral-app .coral-status.is-rejected {
     color: #9a3b30;
 }
+
+/* password fields: the eye that shows what you typed */
+.coral-app .coral-pass {
+    position: relative;
+    display: block;
+}
+
+.coral-app .coral-pass input {
+    padding-inline-end: 52px;
+}
+
+.coral-app .coral-pass-eye {
+    position: absolute;
+    inset-inline-end: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #8a7b62;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.coral-app .coral-pass-eye svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+}
+
+.coral-app .coral-pass-eye:hover {
+    color: var(--gold);
+    background: rgba(163, 124, 60, 0.1);
+}
+
+.coral-app .coral-pass-eye:active {
+    background: rgba(163, 124, 60, 0.18);
+}
+
+.coral-app .coral-pass-eye:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 1px;
+}
+
+.coral-app .coral-admin-add .coral-pass {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.coral-app .coral-admin-add .coral-pass input {
+    width: 100%;
+    box-sizing: border-box;
+    padding-inline-end: 44px;
+}
+
+.coral-app .coral-admin-add .coral-pass-eye {
+    width: 32px;
+    height: 32px;
+}
+
+.coral-app .coral-admin-add .coral-pass-eye svg {
+    width: 17px;
+    height: 17px;
+}
