@@ -1,8 +1,21 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileCard, Link, Route, Routes, useNavigate } from '@instinct/files';
+import qrcode from 'qrcode-generator';
 import { api, type LiveState } from './api';
 import { AdminPage } from './admin-page';
 import logo from './photos/logo-320.png';
+
+/* The InstaPay code: the payment link when the choir has one, otherwise the
+   payment address itself, so a buyer can scan it inside the app. */
+function PayQr({ text }: { text: string }) {
+    const svg = useMemo(() => {
+        const qr = qrcode(0, 'M');
+        qr.addData(text);
+        qr.make();
+        return qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+    }, [text]);
+    return <div className="coral-qr" dangerouslySetInnerHTML={{ __html: svg }} />;
+}
 import {
     AREA,
     CHOIR,
@@ -675,7 +688,7 @@ function DetailsPage({
                 </div>
 
                 {ready ? (
-                    <Link className="coral-cta" to="/terms">
+                    <Link className="coral-cta" to="/pay">
                         {ui('continueToTerms', lang)}
                     </Link>
                 ) : (
@@ -791,17 +804,55 @@ function PayPage({
     patch: (next: Partial<Booking>) => void;
     seats: Seat[];
     total: number;
+    onBooked: (code: string, total: number) => void;
 }) {
     const account = PAY_ACCOUNTS.find((item) => item.id === booking.accountId) ?? PAY_ACCOUNTS[0];
+    const navigate = useNavigate();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [copied, setCopied] = useState(false);
+    const book = async () => {
+        setBusy(true);
+        setError('');
+        const res = await api.book({
+            name: booking.name,
+            phone: booking.phone,
+            seats: booking.seats,
+            account: booking.accountId === 'two' ? 'two' : 'one',
+        });
+        setBusy(false);
+        if (res.ok) {
+            onBooked(res.body.code, res.body.total);
+            navigate('/ticket');
+            return;
+        }
+        setError(
+            res.body?.error === 'seat_taken'
+                ? ui('seatGone', lang)
+                : res.body?.error === 'sales_closed'
+                  ? ui('closedBody', lang)
+                  : ui('bookFailed', lang),
+        );
+    };
+
+    const copyIpa = async (value: string) => {
+        try {
+            await navigator.clipboard.writeText(value);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2000);
+        } catch {
+            setCopied(false);
+        }
+    };
 
     return (
         <main>
             <div className="coral-body">
-                <Link className="coral-back" to="/terms">
+                <Link className="coral-back" to="/details">
                     <span className="coral-back-arrow" aria-hidden="true">
                         {lang === 'ar' ? '›' : '‹'}
                     </span>
-                    {ui('termsTitle', lang)}
+                    {ui('detailsTitle', lang)}
                 </Link>
                 <p className="coral-eyebrow">{ui('payEyebrow', lang)}</p>
 
@@ -838,24 +889,22 @@ function PayPage({
                     })}
                 </div>
 
-                <div className="coral-copy">
-                    <div className="coral-copy-row">
-                        <span className="coral-copy-label">{ui('ipa', lang)}</span>
-                        <code className="coral-select" dir="ltr">
-                            {account.ipa}
-                        </code>
-                    </div>
-                    <div className="coral-copy-row">
-                        <span className="coral-copy-label">{ui('holder', lang)}</span>
-                        <code className="coral-select">{pick(account.holder, lang)}</code>
-                    </div>
-                    <div className="coral-copy-row">
-                        <span className="coral-copy-label">{ui('reference', lang)}</span>
-                        <code className="coral-select" dir="ltr">
-                            {booking.code}
-                        </code>
-                    </div>
-                    <p className="coral-copy-hint">{ui('tapToSelect', lang)}</p>
+                <div className="coral-pay">
+                    {account.link ? (
+                        <a className="coral-cta" href={account.link} target="_blank" rel="noreferrer">
+                            {ui('payOpen', lang)}
+                        </a>
+                    ) : null}
+                    <PayQr text={account.link || account.ipa} />
+                    <p className="coral-pay-amount">
+                        {ui('amountToTransfer', lang)}: <strong>{money(total, lang)}</strong>
+                    </p>
+                    <button type="button" className="coral-copy-btn" onClick={() => void copyIpa(account.ipa)}>
+                        <code dir="ltr">{account.ipa}</code>
+                        <span>{copied ? ui('payCopied', lang) : ui('payCopy', lang)}</span>
+                    </button>
+                    <p className="coral-pay-hint">{ui('payScan', lang)}</p>
+                    <p className="coral-copy-hint">{ui('payQrCaption', lang)}</p>
                 </div>
 
                 <h2 className="coral-label">{ui('howTo', lang)}</h2>
@@ -868,9 +917,10 @@ function PayPage({
 
                 <div className="coral-callout">{ui('holdNote', lang)}</div>
 
-                <Link className="coral-cta" to="/confirm">
-                    {ui('paidCta', lang)}
-                </Link>
+                {error ? <p className="coral-note is-warn">{error}</p> : null}
+                <button type="button" className="coral-cta" disabled={busy} onClick={book}>
+                    {busy ? ui('working', lang) : ui('paidCta', lang)}
+                </button>
                 <p className="coral-note">{ui('paySample', lang)}</p>
             </div>
         </main>
@@ -893,14 +943,7 @@ function ConfirmPage({
     const navigate = useNavigate();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const [reference, setReference] = useState(booking.reference || '');
-    const ready = reference.trim().length >= 4;
-
     const submit = async () => {
-        if (!ready) {
-            setError(ui('needReference', lang));
-            return;
-        }
         setBusy(true);
         setError('');
         const res = await api.book({
@@ -908,7 +951,6 @@ function ConfirmPage({
             phone: booking.phone,
             seats: booking.seats,
             account: booking.accountId === 'two' ? 'two' : 'one',
-            reference: reference.trim(),
         });
         setBusy(false);
         if (res.ok) {
@@ -951,21 +993,9 @@ function ConfirmPage({
                     </div>
                 </div>
 
-                <label className="coral-field">
-                    <span className="coral-field-label">{ui('referenceField', lang)}</span>
-                    <input
-                        type="text"
-                        dir="ltr"
-                        autoComplete="off"
-                        value={reference}
-                        onChange={(event) => setReference(event.target.value)}
-                    />
-                </label>
-                <p className="coral-note">{ui('referenceHint', lang)}</p>
-
                 {error ? <p className="coral-note is-warn">{error}</p> : null}
 
-                <button type="button" className="coral-cta" disabled={busy || !ready} onClick={submit}>
+                <button type="button" className="coral-cta" disabled={busy} onClick={submit}>
                     {busy ? ui('working', lang) : ui('showTicket', lang)}
                 </button>
             </div>
@@ -1180,7 +1210,23 @@ export function App() {
                     />
                     <Route path="/details" element={<DetailsPage lang={lang} booking={booking} patch={patch} seats={seats} total={total} />} />
                     <Route path="/terms" element={<TermsPage lang={lang} booking={booking} seats={seats} total={total} />} />
-                    <Route path="/pay" element={<PayPage lang={lang} booking={booking} patch={patch} seats={seats} total={total} />} />
+                    <Route
+                        path="/pay"
+                        element={
+                            <PayPage
+                                lang={lang}
+                                booking={booking}
+                                patch={patch}
+                                seats={seats}
+                                total={total}
+                                onBooked={(code, serverTotal) => {
+                                    patch({ code });
+                                    void refresh();
+                                    void serverTotal;
+                                }}
+                            />
+                        }
+                    />
                     <Route
                         path="/confirm"
                         element={

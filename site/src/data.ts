@@ -187,6 +187,9 @@ export type PayAccount = {
     label: L;
     ipa: string;
     holder: L;
+    /* the InstaPay payment link (ipn.eg/S/...) once the choir sends its own;
+       empty while the accounts are placeholders */
+    link?: string;
 };
 
 export const PAY_ACCOUNTS: PayAccount[] = [
@@ -195,12 +198,14 @@ export const PAY_ACCOUNTS: PayAccount[] = [
         label: { ar: 'الحساب الأول', en: 'Account 1' },
         ipa: 'coral.annour.one@instapay',
         holder: { ar: 'كورال أم النور — الدقي', en: 'Om El Nour Choir — Dokki' },
+        link: '',
     },
     {
         id: 'two',
         label: { ar: 'الحساب التاني', en: 'Account 2' },
         ipa: 'coral.annour.two@instapay',
         holder: { ar: 'كورال أم النور — الدقي', en: 'Om El Nour Choir — Dokki' },
+        link: '',
     },
 ];
 
@@ -356,11 +361,19 @@ const S = {
     holder: { ar: 'اسم صاحب الحساب', en: 'Account name' },
     reference: { ar: 'رقم الحجز', en: 'Booking reference' },
     tapToSelect: { ar: 'اضغط على القيمة لتحديدها ونسخها.', en: 'Tap a value to select it, then copy.' },
+    payOpen: { ar: 'افتح إنستاباي وادفع', en: 'Open InstaPay and pay' },
+    payScan: { ar: 'أو امسح الكود من تطبيق إنستاباي', en: 'Or scan the code in the InstaPay app' },
+    payCopy: { ar: 'انسخ عنوان الدفع', en: 'Copy the payment address' },
+    payCopied: { ar: 'اتنسخ', en: 'Copied' },
+    payQrCaption: {
+        ar: 'الكود فيه عنوان الدفع، والمبلغ مكتوب فوق. حوّل نفس المبلغ بالظبط.',
+        en: 'The code carries the payment address; the amount is above. Send exactly that amount.',
+    },
     howTo: { ar: 'خطوات التحويل', en: 'How to transfer' },
     step1: { ar: 'افتح تطبيق إنستاباي واختار «أرسل نقود».', en: 'Open the InstaPay app and choose Send money.' },
     step2: { ar: 'اختار «عنوان الدفع» واكتب عنوان الحساب اللي فوق.', en: 'Choose Payment address (IPA) and enter the address above.' },
-    step3: { ar: 'اكتب المبلغ بالظبط، وحط رقم الحجز في الملاحظات.', en: 'Enter the exact amount, and put the booking reference in the note.' },
-    step4: { ar: 'أكد برقمك السري واستنى رسالة التأكيد من بنكك.', en: "Confirm with your PIN and wait for your bank's confirmation message." },
+    step3: { ar: 'اكتب المبلغ اللي فوق بالظبط.', en: 'Enter exactly the amount shown above.' },
+    step4: { ar: 'أكد برقمك السري، وبعدها ارجع هنا واضغط «تم التحويل — أكد الحجز».', en: 'Confirm with your PIN, then come back here and tap "I have paid — confirm booking".' },
     holdNote: {
         ar: 'التحويلات بتراجعها إدارة الكورال يدويًا، فالتذكرة بتتفعّل بعد التأكيد.',
         en: 'InstaPay transfers are checked by hand by the choir, so the ticket is activated after confirmation.',

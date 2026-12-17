@@ -1,6 +1,8 @@
 // Storage layer: Postgres when DATABASE_URL is set, otherwise a local SQLite
 // file for development. Same SQL on both, with ? placeholders rewritten for pg.
 
+import { DatabaseSync } from 'node:sqlite';
+
 const isPg = (process.env.DATABASE_URL || '').startsWith('postgres');
 
 async function openPg() {
@@ -56,8 +58,7 @@ async function openPg() {
     };
 }
 
-async function openSqlite(file) {
-    const { DatabaseSync } = await import('node:sqlite');
+function openSqlite(file) {
     const db = new DatabaseSync(file);
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA foreign_keys = ON');
@@ -136,7 +137,7 @@ const SCHEMA = [
 ];
 
 export async function openDb() {
-    const db = isPg ? await openPg() : await openSqlite(process.env.DB_FILE || './data/choir.db');
+    const db = isPg ? await openPg() : openSqlite(process.env.DB_FILE || './data/choir.db');
     for (const statement of SCHEMA) await db.run(statement);
     return db;
 }

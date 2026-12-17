@@ -413,8 +413,8 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                 <h2 className="coral-label">{t('مستنية موافقتك', 'Waiting for your approval')}</h2>
                 <p className="coral-note">
                     {t(
-                        'كل حجز بيوصلك هنا أول ما يتعمل، بالمقاعد والاسم والمبلغ ورقم عملية إنستاباي. راجع التحويل، وبعدها أكد أو ارفض.',
-                        'Every booking lands here the moment it is made, with the seats, the name, the amount and the InstaPay transfer reference. Check the transfer, then approve or reject.',
+                        'كل حجز بيوصلك هنا أول ما يتعمل، بكود الحجز والاسم والموبايل والمقاعد والمبلغ. راجع التحويل في إنستاباي، وبعدها أكد أو ارفض.',
+                        'Every booking lands here the moment it is made, with the booking code, the name, the phone, the seats and the amount. Check the transfer in InstaPay, then approve or reject.',
                     )}
                 </p>
                 {pending.length === 0 ? (
@@ -429,7 +429,7 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                             <p className="coral-approve-seats">{seatText(item)}</p>
                             <p className="coral-approve-meta">
                                 {item.seats?.length || 0} {t('مقعد', 'seats')} · {item.total} {t('ج.م', 'EGP')} ·{' '}
-                                {t('إنستاباي', 'InstaPay')}: <span dir="ltr">{item.reference || '—'}</span>
+                                <span dir="ltr">{item.phone}</span>
                             </p>
                             <div className="coral-approve-actions">
                                 <button type="button" className="coral-cta is-compact" disabled={busy} onClick={() => decide(item.code, 'approve')}>

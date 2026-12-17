@@ -317,9 +317,8 @@ route('POST', '/api/book', async (req, res) => {
     if (seats.length > MAX_SEATS) return fail(res, 400, 'too_many_seats');
     if (seats.some((id) => !SELLABLE.has(id))) return fail(res, 400, 'unknown_seat');
     const phone = String(body.phone || '').replace(/[^\d]/g, '');
-    const reference = String(body.reference || '').trim();
-    if (reference.length < 4) return fail(res, 400, 'reference_required');
-    if (reference.length > 60) return fail(res, 400, 'reference_too_long');
+    /* the buyer no longer types a transfer number: the booking itself is the reference */
+    const reference = String(body.reference || '').trim().slice(0, 60);
     try {
         const booking = await createBooking({ name, phone, seats, account, reference });
         json(res, 201, { code: booking.code, total: booking.total, seats, status: 'pending', tickets: booking.tickets });
@@ -624,10 +623,8 @@ async function bootstrap() {
 
 await bootstrap();
 
-if (!process.env.VERCEL) {
-    server.listen(PORT, () => {
-        console.log(`coral tickets listening on ${PORT} (${db.dialect})`);
-    });
-}
+server.listen(PORT, () => {
+    console.log(`coral tickets listening on ${PORT} (${db.dialect})`);
+});
 
 export { server, db };
