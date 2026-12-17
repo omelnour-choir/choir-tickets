@@ -184,11 +184,11 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                     </p>
                     <label className="coral-field">
                         <span className="coral-field-label">{t('كلمة السر', 'Password')}</span>
-                        <PasswordInput lang={lang} autoComplete="new-password" value={setupPass} onChange={setSetupPass} defaultShown />
+                        <PasswordInput lang={lang} autoComplete="new-password" value={setupPass} onChange={setSetupPass} />
                     </label>
                     <label className="coral-field">
                         <span className="coral-field-label">{t('تاني مرة', 'Once more')}</span>
-                        <PasswordInput lang={lang} autoComplete="off" value={setupPass2} onChange={setSetupPass2} defaultShown />
+                        <PasswordInput lang={lang} autoComplete="off" value={setupPass2} onChange={setSetupPass2} />
                     </label>
                     <p className="coral-note">
                         {t('12 حرف على الأقل، وفيهم حرف ورقم.', 'At least 12 characters, with a letter and a number.')}
