@@ -7,7 +7,6 @@
     "node": ">=22.5"
   },
   "scripts": {
-    "start": "node server.mjs",
     "test": "node test.mjs",
     "build:site": "node build-site.mjs"
   },
