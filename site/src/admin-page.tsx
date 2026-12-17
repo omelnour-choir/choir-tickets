@@ -12,6 +12,7 @@ function PasswordInput({
     placeholder,
     ariaLabel,
     onKeyDown,
+    defaultShown,
 }: {
     value: string;
     onChange: (value: string) => void;
@@ -20,8 +21,9 @@ function PasswordInput({
     placeholder?: string;
     ariaLabel?: string;
     onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+    defaultShown?: boolean;
 }) {
-    const [shown, setShown] = useState(false);
+    const [shown, setShown] = useState(Boolean(defaultShown));
     const label = shown
         ? lang === 'ar'
             ? 'اخفي كلمة السر'
@@ -123,12 +125,21 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
 
     const saveSetup = async () => {
         setError('');
-        if (setupPass !== setupPass2) {
-            setError(t('كلمتين السر مش زي بعض.', 'The two passwords do not match.'));
+        /* spaces at the ends are invisible on a phone keyboard and used to make
+           two identical passwords look different */
+        const first = setupPass.trim();
+        const second = setupPass2.trim();
+        if (first !== second) {
+            setError(
+                t(
+                    `الكلمتين مختلفين: الأولى ${first.length} حرف والتانية ${second.length} حرف. بص عليهم فوق وهما ظاهرين.`,
+                    `The two do not match: ${first.length} characters in the first and ${second.length} in the second. Both are shown above.`,
+                ),
+            );
             return;
         }
         setBusy(true);
-        const res = await api.setup(setupToken || '', setupPass);
+        const res = await api.setup(setupToken || '', first);
         setBusy(false);
         if (res.ok) {
             setSetupDone(true);
@@ -173,11 +184,11 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                     </p>
                     <label className="coral-field">
                         <span className="coral-field-label">{t('كلمة السر', 'Password')}</span>
-                        <PasswordInput lang={lang} autoComplete="new-password" value={setupPass} onChange={setSetupPass} />
+                        <PasswordInput lang={lang} autoComplete="new-password" value={setupPass} onChange={setSetupPass} defaultShown />
                     </label>
                     <label className="coral-field">
                         <span className="coral-field-label">{t('تاني مرة', 'Once more')}</span>
-                        <PasswordInput lang={lang} autoComplete="new-password" value={setupPass2} onChange={setSetupPass2} />
+                        <PasswordInput lang={lang} autoComplete="off" value={setupPass2} onChange={setSetupPass2} defaultShown />
                     </label>
                     <p className="coral-note">
                         {t('12 حرف على الأقل، وفيهم حرف ورقم.', 'At least 12 characters, with a letter and a number.')}

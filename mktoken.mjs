@@ -1,0 +1,10 @@
+import pg from 'pg';
+import { createHash, randomBytes } from 'node:crypto';
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+const id = 'tmpSetup' + randomBytes(6).toString('hex');
+const token = randomBytes(24).toString('base64url');
+await pool.query('DELETE FROM admins WHERE username LIKE $1', ['zz-setup-%']);
+await pool.query('INSERT INTO admins (id, username, pass, created_at, owner) VALUES ($1,$2,NULL,$3,0)', [id, 'zz-setup-check', Date.now()]);
+await pool.query('INSERT INTO setup_tokens (token, admin_id, expires_at) VALUES ($1,$2,$3)', [createHash('sha256').update(token).digest('hex'), id, Date.now() + 3600_000]);
+console.log(token);
+await pool.end();
