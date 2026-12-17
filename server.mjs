@@ -624,8 +624,10 @@ async function bootstrap() {
 
 await bootstrap();
 
-server.listen(PORT, () => {
-    console.log(`coral tickets listening on ${PORT} (${db.dialect})`);
-});
+if (!process.env.VERCEL) {
+    server.listen(PORT, () => {
+        console.log(`coral tickets listening on ${PORT} (${db.dialect})`);
+    });
+}
 
 export { server, db };

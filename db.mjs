@@ -1,8 +1,6 @@
 // Storage layer: Postgres when DATABASE_URL is set, otherwise a local SQLite
 // file for development. Same SQL on both, with ? placeholders rewritten for pg.
 
-import { DatabaseSync } from 'node:sqlite';
-
 const isPg = (process.env.DATABASE_URL || '').startsWith('postgres');
 
 async function openPg() {
@@ -58,7 +56,8 @@ async function openPg() {
     };
 }
 
-function openSqlite(file) {
+async function openSqlite(file) {
+    const { DatabaseSync } = await import('node:sqlite');
     const db = new DatabaseSync(file);
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA foreign_keys = ON');
@@ -92,14 +91,14 @@ const SCHEMA = [
         id TEXT PRIMARY KEY,
         username TEXT UNIQUE NOT NULL,
         pass TEXT,
-        created_at INTEGER NOT NULL,
+        created_at BIGINT NOT NULL,
         owner INTEGER NOT NULL DEFAULT 0
     )`,
     `CREATE TABLE IF NOT EXISTS sessions (
         token TEXT PRIMARY KEY,
         admin_id TEXT NOT NULL,
-        created_at INTEGER NOT NULL,
-        expires_at INTEGER NOT NULL
+        created_at BIGINT NOT NULL,
+        expires_at BIGINT NOT NULL
     )`,
     `CREATE TABLE IF NOT EXISTS settings (
         key TEXT PRIMARY KEY,
@@ -112,10 +111,10 @@ const SCHEMA = [
         phone TEXT NOT NULL,
         account TEXT NOT NULL,
         total INTEGER NOT NULL,
-        created_at INTEGER NOT NULL,
+        created_at BIGINT NOT NULL,
         status TEXT NOT NULL DEFAULT 'pending',
         reference TEXT,
-        decided_at INTEGER,
+        decided_at BIGINT,
         decided_by TEXT
     )`,
     `CREATE TABLE IF NOT EXISTS booking_seats (
@@ -126,18 +125,18 @@ const SCHEMA = [
     `CREATE TABLE IF NOT EXISTS login_attempts (
         key TEXT PRIMARY KEY,
         fails INTEGER NOT NULL,
-        locked_until INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
+        locked_until BIGINT NOT NULL,
+        updated_at BIGINT NOT NULL
     )`,
     `CREATE TABLE IF NOT EXISTS setup_tokens (
         token TEXT PRIMARY KEY,
         admin_id TEXT NOT NULL,
-        expires_at INTEGER NOT NULL
+        expires_at BIGINT NOT NULL
     )`,
 ];
 
 export async function openDb() {
-    const db = isPg ? await openPg() : openSqlite(process.env.DB_FILE || './data/choir.db');
+    const db = isPg ? await openPg() : await openSqlite(process.env.DB_FILE || './data/choir.db');
     for (const statement of SCHEMA) await db.run(statement);
     return db;
 }
