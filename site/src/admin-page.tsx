@@ -263,6 +263,8 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
     }
 
     const closed = !overview?.salesOpen;
+    const counts = overview?.counts || { booked: 0, remaining: 0, forSale: 0, approved: 0, waiting: 0, parts: [] };
+    const bookedShare = counts.forSale ? Math.min(100, Math.round((counts.booked / counts.forSale) * 100)) : 0;
     const admins: { id: string; username: string; isMe: boolean }[] = overview?.admins || [];
     const bookings: any[] = overview?.bookings || [];
     const pending = bookings.filter((item) => item.status === 'pending');
@@ -369,9 +371,45 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                     </button>
                 </div>
                 <p className="coral-note">{ui('adminAutoNote', lang)}</p>
-                <p className="coral-note">
-                    {t('المباع', 'Sold')}: {overview?.soldSeats ?? 0} · {t('الحجوزات', 'Bookings')}: {bookings.length}
-                </p>
+                <h2 className="coral-label">{ui('counterTitle', lang)}</h2>
+                <div className="coral-admin-counts">
+                    <div className="coral-count-figures is-admin">
+                        <div className="coral-count-cell">
+                            <strong>{counts.booked}</strong>
+                            <span>{ui('counterBooked', lang)}</span>
+                        </div>
+                        <div className="coral-count-cell is-left">
+                            <strong>{counts.remaining}</strong>
+                            <span>{ui('counterLeft', lang)}</span>
+                        </div>
+                        <div className="coral-count-cell">
+                            <strong>{counts.forSale}</strong>
+                            <span>{ui('counterTotal', lang)}</span>
+                        </div>
+                    </div>
+                    <div className="coral-count-bar">
+                        <i style={{ width: `${bookedShare}%` }} />
+                    </div>
+                    <p className="coral-count-sub">
+                        {ui('counterConfirmed', lang)} {counts.approved} · {ui('counterWaiting', lang)} {counts.waiting} ·{' '}
+                        {t('الحجوزات', 'Bookings')} {bookings.length}
+                    </p>
+                    <ul className="coral-zone-counts">
+                        {counts.parts.map((part: any) => (
+                            <li key={part.id}>
+                                <span className="coral-zone-name">{PART_BY_ID[part.id as keyof typeof PART_BY_ID]?.short[lang] || part.id}</span>
+                                <span className="coral-zone-figures">
+                                    <b>{part.booked}</b> {ui('counterBooked', lang)}
+                                    <i aria-hidden="true">·</i>
+                                    <b>{part.remaining}</b> {ui('counterLeft', lang)}
+                                    <i aria-hidden="true">·</i>
+                                    <b>{part.forSale}</b> {ui('counterTotal', lang)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="coral-note">{ui('counterNote', lang)}</p>
+                </div>
 
                 <h2 className="coral-label">{ui('adminAdmins', lang)}</h2>
                 <ul className="coral-admin-list">

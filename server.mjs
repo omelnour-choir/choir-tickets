@@ -435,6 +435,34 @@ route('GET', '/api/admin/overview', async (req, res) => {
     const sold = await db.get(
         `SELECT COUNT(*) AS n FROM booking_seats s JOIN bookings b ON b.id = s.booking_id WHERE b.status <> 'rejected'`,
     );
+    /* the counter: what is held or sold, and what is left, overall and per zone */
+    const activeSeats = await db.all(
+        `SELECT s.seat_id AS seat_id, b.status AS status FROM booking_seats s JOIN bookings b ON b.id = s.booking_id WHERE b.status <> 'rejected'`,
+    );
+    const parts = { p1: { forSale: 0, booked: 0, approved: 0 }, p2: { forSale: 0, booked: 0, approved: 0 }, p3: { forSale: 0, booked: 0, approved: 0 } };
+    for (const seat of SEATS.values()) {
+        if (seat.state === 'available' && parts[seat.part]) parts[seat.part].forSale += 1;
+    }
+    for (const row of activeSeats) {
+        const seat = SEATS.get(row.seat_id);
+        if (!seat || !parts[seat.part]) continue;
+        parts[seat.part].booked += 1;
+        if (row.status === 'approved') parts[seat.part].approved += 1;
+    }
+    const totals = Object.values(parts).reduce(
+        (sum, part) => ({
+            forSale: sum.forSale + part.forSale,
+            booked: sum.booked + part.booked,
+            approved: sum.approved + part.approved,
+        }),
+        { forSale: 0, booked: 0, approved: 0 },
+    );
+    const counts = {
+        ...totals,
+        remaining: totals.forSale - totals.booked,
+        waiting: totals.booked - totals.approved,
+        parts: Object.entries(parts).map(([id, part]) => ({ id, ...part, remaining: part.forSale - part.booked })),
+    };
     json(res, 200, {
         salesOpen: await salesOpen(),
         me: admin.username,
@@ -442,6 +470,7 @@ route('GET', '/api/admin/overview', async (req, res) => {
         bookings,
         pending: bookings.filter((item) => item.status === 'pending').length,
         soldSeats: Number(sold.n),
+        counts,
     });
 });
 
@@ -623,11 +652,8 @@ async function bootstrap() {
 
 await bootstrap();
 
-if (!process.env.VERCEL) {
-    server.listen(PORT, () => {
-        console.log(`coral tickets listening on ${PORT} (${db.dialect})`);
-    });
-}
+server.listen(PORT, () => {
+    console.log(`coral tickets listening on ${PORT} (${db.dialect})`);
+});
 
 export { server, db };
-export default server;

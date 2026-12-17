@@ -16,6 +16,37 @@ function PayQr({ text }: { text: string }) {
     }, [text]);
     return <div className="coral-qr" dangerouslySetInnerHTML={{ __html: svg }} />;
 }
+
+/* how many seats are taken and how many are left, straight from the live state */
+function TicketCounter({ lang, taken }: { lang: Lang; taken: Set<string> }) {
+    const forSale = useMemo(() => PARTS.reduce((total, part) => total + seatsForSale(part.id), 0), []);
+    const booked = taken.size;
+    const left = Math.max(0, forSale - booked);
+    const share = forSale ? Math.min(100, Math.round((booked / forSale) * 100)) : 0;
+    return (
+        <div className="coral-count">
+            <div className="coral-count-head">
+                <span className="coral-count-title">{ui('counterTitle', lang)}</span>
+                <span className="coral-count-total">
+                    {ui('counterTotal', lang)} {forSale}
+                </span>
+            </div>
+            <div className="coral-count-figures">
+                <div className="coral-count-cell">
+                    <strong>{booked}</strong>
+                    <span>{ui('counterBooked', lang)}</span>
+                </div>
+                <div className="coral-count-cell is-left">
+                    <strong>{left}</strong>
+                    <span>{ui('counterLeft', lang)}</span>
+                </div>
+            </div>
+            <div className="coral-count-bar">
+                <i style={{ width: `${share}%` }} />
+            </div>
+        </div>
+    );
+}
 import {
     AREA,
     CHOIR,
@@ -31,6 +62,7 @@ import {
     pick,
     rowsOfPart,
     seatById,
+    seatsForSale,
     seatFull,
     seatLabel,
     seatsForSale,
@@ -506,6 +538,8 @@ function SeatsPage({
                 <p className="coral-eyebrow">
                     {pick(CONCERT.title, lang)} · {perfLabel(PERF, lang)} · {pick(PERF.time, lang)}
                 </p>
+
+                <TicketCounter lang={lang} taken={taken} />
 
                 {closed ? (
                     <div className="coral-closed">
