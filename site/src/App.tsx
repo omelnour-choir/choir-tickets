@@ -18,7 +18,7 @@ function PayQr({ text }: { text: string }) {
 }
 
 /* how many seats are taken and how many are left, straight from the live state */
-function TicketCounter({ lang, taken }: { lang: Lang; taken: Set<string> }) {
+function TicketCounter({ lang, taken, ready }: { lang: Lang; taken: Set<string>; ready: boolean }) {
     const forSale = useMemo(() => PARTS.reduce((total, part) => total + seatsForSale(part.id), 0), []);
     const booked = taken.size;
     const left = Math.max(0, forSale - booked);
@@ -33,16 +33,16 @@ function TicketCounter({ lang, taken }: { lang: Lang; taken: Set<string> }) {
             </div>
             <div className="coral-count-figures">
                 <div className="coral-count-cell">
-                    <strong>{booked}</strong>
+                    <strong>{ready ? booked : '—'}</strong>
                     <span>{ui('counterBooked', lang)}</span>
                 </div>
                 <div className="coral-count-cell is-left">
-                    <strong>{left}</strong>
+                    <strong>{ready ? left : '—'}</strong>
                     <span>{ui('counterLeft', lang)}</span>
                 </div>
             </div>
             <div className="coral-count-bar">
-                <i style={{ width: `${share}%` }} />
+                <i style={{ width: `${ready ? share : 0}%` }} />
             </div>
         </div>
     );
@@ -472,12 +472,14 @@ function SeatsPage({
     patch,
     closed,
     taken,
+    loading,
 }: {
     lang: Lang;
     booking: Booking;
     patch: (next: Partial<Booking>) => void;
     closed: boolean;
     taken: Set<string>;
+    loading: boolean;
 }) {
     const [warn, setWarn] = useState(false);
     const [full, setFull] = useState(false);
@@ -539,7 +541,7 @@ function SeatsPage({
                     {pick(CONCERT.title, lang)} · {perfLabel(PERF, lang)} · {pick(PERF.time, lang)}
                 </p>
 
-                <TicketCounter lang={lang} taken={taken} />
+                <TicketCounter lang={lang} taken={taken} ready={!loading} />
 
                 {closed ? (
                     <div className="coral-closed">
@@ -1240,7 +1242,7 @@ export function App() {
                     <Route path="/" element={<HomePage lang={lang} closed={closed} />} />
                     <Route
                         path="/seats"
-                        element={<SeatsPage lang={lang} booking={booking} patch={patch} closed={closed} taken={taken} />}
+                        element={<SeatsPage lang={lang} booking={booking} patch={patch} closed={closed} taken={taken} loading={!live} />}
                     />
                     <Route path="/details" element={<DetailsPage lang={lang} booking={booking} patch={patch} seats={seats} total={total} />} />
                     <Route path="/terms" element={<TermsPage lang={lang} booking={booking} seats={seats} total={total} />} />
