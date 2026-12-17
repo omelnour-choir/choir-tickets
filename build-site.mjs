@@ -1,6 +1,7 @@
 // Bundles the site into public/ for the ticket server to serve.
 import * as esbuild from 'esbuild';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 mkdirSync('public', { recursive: true });
 
@@ -20,6 +21,12 @@ await esbuild.build({
     logLevel: 'info',
 });
 
+/* the bundles keep their names, so the page asks for a new address whenever
+   they change; otherwise a phone that already loaded the site keeps the old one */
+const stamp = (file) => createHash('sha1').update(readFileSync(`public/${file}`)).digest('hex').slice(0, 8);
+const jsVersion = stamp('app.js');
+const cssVersion = stamp('app.css');
+
 writeFileSync(
     'public/index.html',
     `<!doctype html>
@@ -29,11 +36,11 @@ writeFileSync(
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#15161a" />
     <title>كورال أم النور — حجز تذاكر حفلة الصليب والقيامة</title>
-    <link rel="stylesheet" href="/app.css" />
+    <link rel="stylesheet" href="/app.css?v=${cssVersion}" />
   </head>
   <body>
     <div id="root"></div>
-    <script src="/app.js" defer></script>
+    <script src="/app.js?v=${jsVersion}" defer></script>
   </body>
 </html>
 `,
