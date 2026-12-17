@@ -628,3 +628,4 @@ server.listen(PORT, () => {
 });
 
 export { server, db };
+export default server;

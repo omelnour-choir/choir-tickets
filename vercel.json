@@ -1,11 +1,8 @@
 {
   "version": 2,
   "functions": {
-    "api/[...route].mjs": {
+    "server.mjs": {
       "includeFiles": "dist/**"
     }
-  },
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/api/[...route]" }
-  ]
+  }
 }
