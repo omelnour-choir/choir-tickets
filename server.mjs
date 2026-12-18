@@ -141,6 +141,26 @@ async function setSetting(key, value) {
 
 const salesOpen = async () => (await setting('sales_open', '1')) === '1';
 
+/* A pending booking holds its seats only for a while: an abandoned booking
+   must not block seats, or inflate the counter, forever. */
+const HOLD_DEFAULT_HOURS = 48;
+const HOLD_MIN_HOURS = 1;
+const HOLD_MAX_HOURS = 24 * 30;
+
+async function holdHours() {
+    const raw = Number(await setting('hold_hours', String(HOLD_DEFAULT_HOURS)));
+    if (!Number.isFinite(raw)) return HOLD_DEFAULT_HOURS;
+    return Math.min(HOLD_MAX_HOURS, Math.max(HOLD_MIN_HOURS, Math.round(raw)));
+}
+
+const holdCutoff = async () => now() - (await holdHours()) * 3600 * 1000;
+
+async function releaseExpired() {
+    const cutoff = await holdCutoff();
+    const result = await db.run("UPDATE bookings SET status = 'expired' WHERE status = 'pending' AND created_at < ?", [cutoff]);
+    return Number(result?.changes || 0);
+}
+
 /* ---------- sessions ---------- */
 
 async function adminFrom(req) {
@@ -260,7 +280,7 @@ async function createBooking({ name, phone, seats, account, reference }) {
 
 async function takenSeats() {
     const rows = await db.all(
-        `SELECT s.seat_id FROM booking_seats s JOIN bookings b ON b.id = s.booking_id WHERE b.status <> 'rejected'`,
+        `SELECT s.seat_id FROM booking_seats s JOIN bookings b ON b.id = s.booking_id WHERE b.status IN ('pending', 'approved')`,
     );
     return rows.map((row) => row.seat_id);
 }
@@ -274,6 +294,8 @@ const seatInfo = (seatId) => {
 const bookingView = async (code) => {
     const booking = await db.get('SELECT * FROM bookings WHERE code = ?', [code]);
     if (!booking) return null;
+    const holdMs = (await holdHours()) * 3600 * 1000;
+    const expiresAt = Number(booking.created_at) + holdMs;
     const rows = await db.all('SELECT seat_id, ticket FROM booking_seats WHERE booking_id = ?', [booking.id]);
     return {
         code: booking.code,
@@ -283,6 +305,8 @@ const bookingView = async (code) => {
         account: booking.account,
         reference: booking.reference || '',
         createdAt: Number(booking.created_at),
+        expiresAt: booking.status === 'pending' ? expiresAt : null,
+        holdHours: await holdHours(),
         seats: rows.map((row) => ({ ...seatInfo(row.seat_id), ticket: row.ticket })),
     };
 };
@@ -293,6 +317,7 @@ const routes = [];
 const route = (method, path, handler, options = {}) => routes.push({ method, path, handler, ...options });
 
 route('GET', '/api/state', async (req, res) => {
+    await releaseExpired();
     json(res, 200, {
         salesOpen: await salesOpen(),
         taken: await takenSeats(),
@@ -303,6 +328,7 @@ route('GET', '/api/state', async (req, res) => {
 });
 
 route('POST', '/api/book', async (req, res) => {
+    await releaseExpired();
     if (!(await salesOpen())) return fail(res, 409, 'sales_closed');
     const body = await readBody(req);
     const name = tidyName(body.name);
@@ -330,6 +356,7 @@ route('POST', '/api/book', async (req, res) => {
 
 /* the buyer's own view: status of the booking and its tickets */
 route('GET', '/api/booking', async (req, res) => {
+    await releaseExpired();
     const code = String(new URL(req.url, 'http://x').searchParams.get('code') || '').trim().toUpperCase();
     if (!code) return fail(res, 400, 'code_required');
     const booking = await bookingView(code);
@@ -340,6 +367,7 @@ route('GET', '/api/booking', async (req, res) => {
 route('POST', '/api/admin/bookings/decide', async (req, res) => {
     const admin = await adminFrom(req);
     if (!admin) return fail(res, 401, 'not_signed_in');
+    await releaseExpired();
     const body = await readBody(req);
     const code = String(body.code || '').trim().toUpperCase();
     const decision = body.decision === 'reject' ? 'reject' : body.decision === 'approve' ? 'approve' : null;
@@ -413,6 +441,7 @@ route('GET', '/api/admin/session', async (req, res) => {
 route('GET', '/api/admin/overview', async (req, res) => {
     const admin = await adminFrom(req);
     if (!admin) return fail(res, 401, 'not_signed_in');
+    await releaseExpired();
     const admins = await db.all('SELECT id, username, created_at FROM admins ORDER BY created_at');
     const rows = await db.all('SELECT * FROM bookings ORDER BY created_at DESC LIMIT 500');
     const seatRows = await db.all('SELECT seat_id, booking_id, ticket FROM booking_seats');
@@ -421,8 +450,10 @@ route('GET', '/api/admin/overview', async (req, res) => {
         if (!byBooking.has(row.booking_id)) byBooking.set(row.booking_id, []);
         byBooking.get(row.booking_id).push({ ...seatInfo(row.seat_id), ticket: row.ticket });
     });
+    const holdMs = (await holdHours()) * 3600 * 1000;
     const bookings = rows.map((row) => ({
         code: row.code,
+        expiresAt: row.status === 'pending' ? Number(row.created_at) + holdMs : null,
         name: row.name,
         phone: row.phone,
         account: row.account,
@@ -433,35 +464,45 @@ route('GET', '/api/admin/overview', async (req, res) => {
         seats: byBooking.get(row.id) || [],
     }));
     const sold = await db.get(
-        `SELECT COUNT(*) AS n FROM booking_seats s JOIN bookings b ON b.id = s.booking_id WHERE b.status <> 'rejected'`,
+        `SELECT COUNT(*) AS n FROM booking_seats s JOIN bookings b ON b.id = s.booking_id WHERE b.status IN ('pending', 'approved')`,
     );
     /* the counter: what is held or sold, and what is left, overall and per zone */
     const activeSeats = await db.all(
-        `SELECT s.seat_id AS seat_id, b.status AS status FROM booking_seats s JOIN bookings b ON b.id = s.booking_id WHERE b.status <> 'rejected'`,
+        `SELECT s.seat_id AS seat_id, b.status AS status FROM booking_seats s JOIN bookings b ON b.id = s.booking_id WHERE b.status IN ('pending', 'approved')`,
     );
-    const parts = { p1: { forSale: 0, booked: 0, approved: 0 }, p2: { forSale: 0, booked: 0, approved: 0 }, p3: { forSale: 0, booked: 0, approved: 0 } };
+    const parts = {
+        p1: { forSale: 0, confirmed: 0, held: 0 },
+        p2: { forSale: 0, confirmed: 0, held: 0 },
+        p3: { forSale: 0, confirmed: 0, held: 0 },
+    };
     for (const seat of SEATS.values()) {
         if (seat.state === 'available' && parts[seat.part]) parts[seat.part].forSale += 1;
     }
     for (const row of activeSeats) {
         const seat = SEATS.get(row.seat_id);
         if (!seat || !parts[seat.part]) continue;
-        parts[seat.part].booked += 1;
-        if (row.status === 'approved') parts[seat.part].approved += 1;
+        if (row.status === 'approved') parts[seat.part].confirmed += 1;
+        else parts[seat.part].held += 1;
     }
     const totals = Object.values(parts).reduce(
         (sum, part) => ({
             forSale: sum.forSale + part.forSale,
-            booked: sum.booked + part.booked,
-            approved: sum.approved + part.approved,
+            confirmed: sum.confirmed + part.confirmed,
+            held: sum.held + part.held,
         }),
-        { forSale: 0, booked: 0, approved: 0 },
+        { forSale: 0, confirmed: 0, held: 0 },
     );
     const counts = {
         ...totals,
-        remaining: totals.forSale - totals.booked,
-        waiting: totals.booked - totals.approved,
-        parts: Object.entries(parts).map(([id, part]) => ({ id, ...part, remaining: part.forSale - part.booked })),
+        booked: totals.confirmed + totals.held,
+        remaining: totals.forSale - totals.confirmed - totals.held,
+        holdHours: await holdHours(),
+        parts: Object.entries(parts).map(([id, part]) => ({
+            id,
+            ...part,
+            booked: part.confirmed + part.held,
+            remaining: part.forSale - part.confirmed - part.held,
+        })),
     };
     json(res, 200, {
         salesOpen: await salesOpen(),
@@ -472,6 +513,17 @@ route('GET', '/api/admin/overview', async (req, res) => {
         soldSeats: Number(sold.n),
         counts,
     });
+});
+
+route('POST', '/api/admin/hold', async (req, res) => {
+    const admin = await adminFrom(req);
+    if (!admin) return fail(res, 401, 'not_signed_in');
+    const body = await readBody(req);
+    const hours = Math.round(Number(body.hours));
+    if (!Number.isFinite(hours) || hours < HOLD_MIN_HOURS || hours > HOLD_MAX_HOURS) return fail(res, 400, 'bad_hours');
+    await setSetting('hold_hours', String(hours));
+    const released = await releaseExpired();
+    json(res, 200, { holdHours: hours, released });
 });
 
 route('POST', '/api/admin/sales', async (req, res) => {

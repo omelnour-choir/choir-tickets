@@ -80,6 +80,8 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const [busy, setBusy] = useState(false);
+    const [holdDraft, setHoldDraft] = useState('');
+    const [holdNotice, setHoldNotice] = useState('');
     const [newUser, setNewUser] = useState('');
     const [newPass, setNewPass] = useState('');
     const [setupPass, setSetupPass] = useState('');
@@ -121,6 +123,21 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
             return;
         }
         setError(t('اسم المستخدم أو كلمة السر غلط.', 'Wrong username or password.'));
+    };
+
+    const saveHold = async () => {
+        const hours = Math.round(Number(holdDraft || counts.holdHours));
+        setBusy(true);
+        setHoldNotice('');
+        const res = await api.hold(hours);
+        setBusy(false);
+        if (res.ok) {
+            setHoldDraft('');
+            setHoldNotice(ui('holdSaved', lang));
+            await load();
+            return;
+        }
+        setError(t('مدة غير مقبولة. من ساعة لحد ٣٠ يوم.', 'That window is not accepted. Between one hour and thirty days.'));
     };
 
     const saveSetup = async () => {
@@ -263,19 +280,25 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
     }
 
     const closed = !overview?.salesOpen;
-    const counts = overview?.counts || { booked: 0, remaining: 0, forSale: 0, approved: 0, waiting: 0, parts: [] };
+    const counts = overview?.counts || { booked: 0, remaining: 0, forSale: 0, confirmed: 0, held: 0, holdHours: 48, parts: [] };
     const bookedShare = counts.forSale ? Math.min(100, Math.round((counts.booked / counts.forSale) * 100)) : 0;
     const admins: { id: string; username: string; isMe: boolean }[] = overview?.admins || [];
     const bookings: any[] = overview?.bookings || [];
     const pending = bookings.filter((item) => item.status === 'pending');
     const statusWord = (status: string) =>
-        status === 'approved'
+        status === 'expired'
+            ? t('انتهت المدة', 'Expired')
+            : status === 'approved'
             ? t('مؤكد', 'Confirmed')
             : status === 'rejected'
               ? t('مرفوض', 'Rejected')
               : t('مستني موافقة', 'Waiting');
     const statusClass = (status: string) =>
-        status === 'approved' ? 'coral-status is-approved' : status === 'rejected' ? 'coral-status is-rejected' : 'coral-status is-pending';
+        status === 'approved'
+            ? 'coral-status is-approved'
+            : status === 'rejected' || status === 'expired'
+              ? 'coral-status is-rejected'
+              : 'coral-status is-pending';
     const seatText = (item: any) =>
         (item.seats || [])
             .map((seat: any) => `${PART_BY_ID[seat.part as keyof typeof PART_BY_ID] ? PART_BY_ID[seat.part as keyof typeof PART_BY_ID].short[lang] : ''} ${seat.row}${seat.number}`)
@@ -371,6 +394,26 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                     </button>
                 </div>
                 <p className="coral-note">{ui('adminAutoNote', lang)}</p>
+                <h2 className="coral-label">{ui('holdTitle', lang)}</h2>
+                <div className="coral-admin-state">
+                    <input
+                        className="coral-hold-input"
+                        type="number"
+                        min={1}
+                        max={720}
+                        inputMode="numeric"
+                        value={holdDraft}
+                        placeholder={String(counts.holdHours)}
+                        onChange={(event) => setHoldDraft(event.target.value)}
+                    />
+                    <span className="coral-hold-unit">{ui('holdUnit', lang)}</span>
+                    <button type="button" className="coral-cta is-compact" disabled={busy} onClick={saveHold}>
+                        {ui('holdSave', lang)}
+                    </button>
+                </div>
+                <p className="coral-note">{ui('holdNote', lang)}</p>
+                {holdNotice ? <p className="coral-note">{holdNotice}</p> : null}
+
                 <h2 className="coral-label">{ui('counterTitle', lang)}</h2>
                 <div className="coral-admin-counts">
                     <div className="coral-count-figures is-admin">
@@ -379,20 +422,20 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                             <span>{ui('counterBooked', lang)}</span>
                         </div>
                         <div className="coral-count-cell is-left">
+                            <strong>{counts.confirmed}</strong>
+                            <span>{ui('counterConfirmed', lang)}</span>
+                        </div>
+                        <div className="coral-count-cell is-left">
                             <strong>{counts.remaining}</strong>
                             <span>{ui('counterLeft', lang)}</span>
-                        </div>
-                        <div className="coral-count-cell">
-                            <strong>{counts.forSale}</strong>
-                            <span>{ui('counterTotal', lang)}</span>
                         </div>
                     </div>
                     <div className="coral-count-bar">
                         <i style={{ width: `${bookedShare}%` }} />
                     </div>
                     <p className="coral-count-sub">
-                        {ui('counterConfirmed', lang)} {counts.approved} · {ui('counterWaiting', lang)} {counts.waiting} ·{' '}
-                        {t('الحجوزات', 'Bookings')} {bookings.length}
+                        {ui('counterHeld', lang)} {counts.held} · {ui('counterConfirmed', lang)} {counts.confirmed} ·{' '}
+                        {ui('counterTotal', lang)} {counts.forSale} · {t('الحجوزات', 'Bookings')} {bookings.length}
                     </p>
                     <ul className="coral-zone-counts">
                         {counts.parts.map((part: any) => (
@@ -401,9 +444,9 @@ export function AdminPage({ lang, onChanged }: { lang: Lang; onChanged: () => vo
                                 <span className="coral-zone-figures">
                                     <b>{part.booked}</b> {ui('counterBooked', lang)}
                                     <i aria-hidden="true">·</i>
-                                    <b>{part.remaining}</b> {ui('counterLeft', lang)}
+                                    <b>{part.confirmed}</b> {ui('counterConfirmed', lang)}
                                     <i aria-hidden="true">·</i>
-                                    <b>{part.forSale}</b> {ui('counterTotal', lang)}
+                                    <b>{part.remaining}</b> {ui('counterLeft', lang)}
                                 </span>
                             </li>
                         ))}

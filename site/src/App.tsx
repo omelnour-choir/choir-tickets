@@ -1043,7 +1043,7 @@ function TicketPage({ lang, booking, seats, total }: { lang: Lang; booking: Book
     /* A buyer who comes back later can open the tickets again with the booking
        code: /ticket?code=CAN-XXXXX reads the booking from the server. */
     const codeParam = new URLSearchParams(window.location.search).get('code')?.trim().toUpperCase() || '';
-    const [remote, setRemote] = useState<{ seats: Seat[]; status: 'pending' | 'approved' | 'rejected'; name: string } | null>(null);
+    const [remote, setRemote] = useState<{ seats: Seat[]; status: 'pending' | 'approved' | 'rejected' | 'expired'; name: string } | null>(null);
     useEffect(() => {
         if (!codeParam) return;
         let alive = true;
@@ -1095,15 +1095,27 @@ function TicketPage({ lang, booking, seats, total }: { lang: Lang; booking: Book
         if (remote) setStatus(remote.status);
     }, [remote]);
     const stampLabel =
-        status === 'approved' ? ui('statusApproved', lang) : status === 'rejected' ? ui('statusRejected', lang) : ui('statusPending', lang);
+        status === 'approved'
+            ? ui('statusApproved', lang)
+            : status === 'rejected'
+              ? ui('statusRejected', lang)
+              : status === 'expired'
+                ? ui('statusExpired', lang)
+                : ui('statusPending', lang);
     const stampClass =
-        status === 'approved' ? 'coral-stamp is-ok' : status === 'rejected' ? 'coral-stamp is-bad' : 'coral-stamp';
+        status === 'approved'
+            ? 'coral-stamp is-ok'
+            : status === 'rejected' || status === 'expired'
+              ? 'coral-stamp is-bad'
+              : 'coral-stamp';
     const statusNote =
         status === 'approved'
             ? ui('approvedNote', lang)
             : status === 'rejected'
               ? ui('rejectedNote', lang)
-              : ui('pendingNote', lang);
+              : status === 'expired'
+                ? ui('expiredNote', lang)
+                : ui('pendingNote', lang);
     return (
         <main>
             <div className="coral-body">
