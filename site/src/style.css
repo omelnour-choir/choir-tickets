@@ -2506,23 +2506,23 @@
 }
 
 .coral-app .coral-plan.is-fit .coral-plan-rows {
-    zoom: 0.36;
+    zoom: 0.33;
 }
 
 @media (min-width: 460px) {
-    .coral-app .coral-plan.is-fit .coral-plan-rows { zoom: 0.46; }
+    .coral-app .coral-plan.is-fit .coral-plan-rows { zoom: 0.39; }
 }
 
 @media (min-width: 620px) {
-    .coral-app .coral-plan.is-fit .coral-plan-rows { zoom: 0.66; }
+    .coral-app .coral-plan.is-fit .coral-plan-rows { zoom: 0.54; }
 }
 
 @media (min-width: 820px) {
-    .coral-app .coral-plan.is-fit .coral-plan-rows { zoom: 0.85; }
+    .coral-app .coral-plan.is-fit .coral-plan-rows { zoom: 0.74; }
 }
 
 @media (min-width: 1000px) {
-    .coral-app .coral-plan.is-fit .coral-plan-rows { zoom: 1; }
+    .coral-app .coral-plan.is-fit .coral-plan-rows { zoom: 0.95; }
 }
 
 .coral-app .coral-plan.is-full .coral-plan-rows {
@@ -3058,3 +3058,10 @@
     font-weight: 700;
     color: #4a4238;
 }
+
+/* the hall must not push the whole page sideways: the app bleeds exactly to
+   the page edge instead of 16px past it */
+.coral-app {
+    margin: -8px;
+}
+
