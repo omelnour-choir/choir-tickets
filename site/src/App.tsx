@@ -352,7 +352,7 @@ function ZonePlan({
     closed,
     taken,
     onSeat,
-    curved,
+    curve,
     scrollRef,
     onScroll,
 }: {
@@ -363,30 +363,99 @@ function ZonePlan({
     closed: boolean;
     taken: Set<string>;
     onSeat: (seat: Seat) => void;
-    curved?: boolean;
+    curve?: 'none' | 'all' | 'last';
     scrollRef?: (el: HTMLDivElement | null) => void;
     onScroll?: (event: React.UIEvent<HTMLDivElement>) => void;
 }) {
     const info = PART_BY_ID[part];
-    /* The drawing's geometry: the centre seats sit in the same columns down
-       every row, and the outer blocks hug the centre and grow outward. So the
-       rows read as rows of the same hall instead of being stretched to the
-       width of the widest zone. */
-    const widest: Record<string, number> = { left: 0, centreL: 0, centreR: 0, right: 0 };
-    rows.forEach(({ blocks }) => {
-        blocks.forEach((block) => {
-            widest[block.key] = Math.max(widest[block.key] || 0, block.seats.length);
-        });
+    /* The drawing, exactly as the choir's chart has it: three blocks a row,
+       the left block, the middle block and the right block, with the row
+       letter standing in each of the two aisles. The middle block carries the
+       two centre runs as one block of seats; the left and right blocks stay
+       flush against the aisles and reach further out as the rows widen. The
+       balcony, and the loge's last row, follow the curve of the balcony front,
+       so those rows dip in the middle and their seats turn with the curve. */
+    const PITCH = 24; /* one seat column */
+    const SEAT_W = 22;
+    const SEAT_H = 18;
+    const AISLE = 40; /* the gap that carries the row letter */
+    const ROW_PITCH = curve === 'all' ? 30 : 27;
+    const LETTER_W = 14;
+
+    /* seats the choir struck out of the drawing are not drawn at all */
+    const run = (seats: Seat[]) => seats.filter((seat) => seat.state !== 'off');
+    const view = rows.map(({ row, blocks }) => {
+        const seats = (key: 'left' | 'centreL' | 'centreR' | 'right') => {
+            const block = blocks.find((item) => item.key === key);
+            return block ? run(block.seats) : [];
+        };
+        return {
+            row,
+            left: seats('left'),
+            centre: [...seats('centreL'), ...seats('centreR')],
+            right: seats('right'),
+        };
     });
-    const SEAT = 25;
-    const LETTER = 14;
-    /* both halves the same width so the aisle is one straight line down the
+
+    const widest = (pick: (row: (typeof view)[number]) => number) =>
+        view.reduce((most, row) => Math.max(most, pick(row)), 0);
+    const nLeft = widest((row) => row.left.length);
+    const nCentre = widest((row) => row.centre.length);
+    const nRight = widest((row) => row.right.length);
+    /* both halves the same width, so the aisle runs down the middle of the
        hall and the three zones share the same middle */
-    const halfW = Math.max((widest.left + widest.centreL) * SEAT, (widest.centreR + widest.right) * SEAT) + LETTER;
-    const leftW = halfW;
-    const rightW = halfW;
+    const sideW = Math.max(nLeft, nRight) * PITCH;
+    const centreW = nCentre * PITCH;
+    const width = sideW * 2 + AISLE * 2 + centreW;
+    const mid = width / 2;
+
+    const isCurved = (index: number) =>
+        curve === 'all' || (curve === 'last' && index === view.length - 1);
+    const dipOf = (index: number) =>
+        isCurved(index) ? Math.round(mid * (curve === 'last' ? 0.1 : 0.24)) : 0;
+    const yAt = (index: number, x: number) => {
+        const dip = dipOf(index);
+        if (!dip) return 0;
+        const off = (x + SEAT_W / 2 - mid) / mid;
+        return Math.round(dip * (1 - off * off));
+    };
+    const rotAt = (index: number, x: number) => {
+        const dip = dipOf(index);
+        if (!dip) return 0;
+        const slope = (-2 * dip * (x + SEAT_W / 2 - mid)) / (mid * mid);
+        return Math.round((Math.atan(slope) * 180) / Math.PI * 10) / 10;
+    };
+
+    type Placed = { seat: Seat; x: number; y: number; rot: number };
+    const placed: Placed[] = [];
+    const letters: { row: string; x: number; y: number; key: string }[] = [];
+    view.forEach((row, index) => {
+        const top = index * ROW_PITCH;
+        const push = (seats: Seat[], from: number) =>
+            seats.forEach((seat, at) => {
+                const x = from + at * PITCH;
+                placed.push({ seat, x, y: top + yAt(index, x), rot: rotAt(index, x) });
+            });
+        /* flush against the aisle, reaching further out as the row widens */
+        push(row.left, sideW - row.left.length * PITCH);
+        if (row.centre.length) {
+            push(row.centre, sideW + AISLE + (centreW - row.centre.length * PITCH) / 2);
+        }
+        push(row.right, sideW + AISLE + centreW + AISLE);
+        const leftLetterX = sideW + (AISLE - LETTER_W) / 2;
+        const rightLetterX = sideW + AISLE + centreW + (AISLE - LETTER_W) / 2;
+        if (row.left.length) {
+            letters.push({ row: row.row, x: leftLetterX, y: top + yAt(index, leftLetterX), key: `l-${row.row}` });
+        }
+        if (row.right.length) {
+            letters.push({ row: row.row, x: rightLetterX, y: top + yAt(index, rightLetterX), key: `r-${row.row}` });
+        }
+    });
+
+    const height = (view.length - 1) * ROW_PITCH + SEAT_H + dipOf(view.length - 1) + 6;
+
     return (
-        <div className={curved ? 'coral-zone is-curved' : 'coral-zone'}>
+        <div className={curve === 'none' ? 'coral-zone' : 'coral-zone is-curved'}>
             <p className="coral-zone-head">
                 <span className="coral-zone-name">{pick(info.name, lang)}</span>
                 <span className="coral-zone-price">
@@ -395,72 +464,42 @@ function ZonePlan({
                 </span>
             </p>
             <div className="coral-plan-scroll" ref={scrollRef} onScroll={onScroll}>
-            <div className="coral-plan-rows" style={{ width: `${leftW + 16 + rightW}px` }}>
-            {rows.map(({ row, blocks }) => {
-                const byKey: Record<string, { key: string; seats: Seat[] }> = {};
-                blocks.forEach((block) => {
-                    byKey[block.key] = block;
-                });
-                const order: ('left' | 'centreL' | 'centreR' | 'right')[] = ['left', 'centreL', 'centreR', 'right'];
-                const positions = new Map<string, number>();
-                let counter = 0;
-                order.forEach((key) => {
-                    const block = byKey[key];
-                    if (!block) return;
-                    block.seats.forEach((seat) => {
-                        positions.set(seat.id, counter);
-                        counter += 1;
-                    });
-                });
-                const total = counter;
-                const mid = (total - 1) / 2;
-
-                const cells = (block?: { key: string; seats: Seat[] }) =>
-                    (block?.seats || []).map((seat) => {
-                        const on = chosen.includes(seat.id);
-                        const off = seat.state !== 'available' || closed || taken.has(seat.id);
-                        const position = positions.get(seat.id) ?? 0;
-                        const arc = curved ? Math.round(Math.pow((position - mid) / Math.max(mid, 1), 2) * 13) : 0;
-                        return (
-                            <button
-                                key={seat.id}
-                                type="button"
-                                className={on ? 'coral-plan-seat is-on' : off ? 'coral-plan-seat is-off' : 'coral-plan-seat'}
-                                style={curved ? { transform: `translateY(${arc}px)` } : undefined}
-                                disabled={off}
-                                aria-pressed={on}
-                                aria-label={`${seatLabel(seat)} · ${pick(info.name, lang)} · ${money(seat.price, lang)}`}
-                                onClick={() => onSeat(seat)}
+                <div className="coral-plan-rows" style={{ width: `${width}px` }}>
+                    <div className="coral-plan-canvas" style={{ width: `${width}px`, height: `${height}px` }}>
+                        {placed.map(({ seat, x, y, rot }) => {
+                            const on = chosen.includes(seat.id);
+                            const off = seat.state !== 'available' || closed || taken.has(seat.id);
+                            return (
+                                <button
+                                    key={seat.id}
+                                    type="button"
+                                    className={on ? 'coral-plan-seat is-on' : off ? 'coral-plan-seat is-off' : 'coral-plan-seat'}
+                                    style={{
+                                        left: `${x}px`,
+                                        top: `${y}px`,
+                                        transform: rot ? `rotate(${rot}deg)` : undefined,
+                                    }}
+                                    disabled={off}
+                                    aria-pressed={on}
+                                    aria-label={`${seatLabel(seat)} · ${pick(info.name, lang)} · ${money(seat.price, lang)}`}
+                                    onClick={() => onSeat(seat)}
+                                >
+                                    {seat.number}
+                                </button>
+                            );
+                        })}
+                        {letters.map(({ row, x, y, key }) => (
+                            <span
+                                key={key}
+                                className="coral-plan-letter"
+                                style={{ left: `${x}px`, top: `${y}px` }}
+                                aria-hidden="true"
                             >
-                                {seat.number}
-                            </button>
-                        );
-                    });
-
-                /* Only the first two rows of the first tier are spread to the
-                   two ends of the hall; every other row keeps the drawing's
-                   packed, centred arrangement. */
-                const split = part === 'p1' && (row === 'A' || row === 'B');
-
-                return (
-                    <div className={split ? 'coral-plan-row is-split' : 'coral-plan-row'} key={`${part}-${row}`}>
-                        <span className="coral-plan-side is-left" style={{ width: `${leftW}px` }}>
-                            {byKey.left ? <span className="coral-plan-block">{cells(byKey.left)}</span> : null}
-                            {byKey.left && (byKey.centreL || byKey.centreR || byKey.right) ? (
-                                <span className="coral-plan-letter">{row}</span>
-                            ) : null}
-                            {byKey.centreL ? <span className="coral-plan-block">{cells(byKey.centreL)}</span> : null}
-                        </span>
-                        <span className="coral-plan-aisle" aria-hidden="true" />
-                        <span className="coral-plan-side is-right" style={{ width: `${rightW}px` }}>
-                            {byKey.centreR ? <span className="coral-plan-block">{cells(byKey.centreR)}</span> : null}
-                            {byKey.centreR && byKey.right ? <span className="coral-plan-letter">{row}</span> : null}
-                            {byKey.right ? <span className="coral-plan-block">{cells(byKey.right)}</span> : null}
-                        </span>
+                                {row}
+                            </span>
+                        ))}
                     </div>
-                );
-            })}
-            </div>
+                </div>
             </div>
         </div>
     );
@@ -560,6 +599,7 @@ function SeatsPage({
                                 <ZonePlan
                                     lang={lang}
                                     part="p1"
+                                    curve="none"
                                     rows={rowsOfPart('p1')}
                                     chosen={chosen}
                                     closed={closed}
@@ -571,6 +611,7 @@ function SeatsPage({
                                 <ZonePlan
                                     lang={lang}
                                     part="p2"
+                                    curve="last"
                                     rows={rowsOfPart('p2')}
                                     chosen={chosen}
                                     closed={closed}
@@ -590,7 +631,7 @@ function SeatsPage({
                                     closed={closed}
                                     onSeat={toggle}
                                     taken={taken}
-                                    curved
+                                    curve="all"
                                     scrollRef={(el) => { scrollers.current[2] = el; }}
                                     onScroll={sync(2)}
                                 />

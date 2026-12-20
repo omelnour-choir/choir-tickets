@@ -33,24 +33,24 @@ export type Part = {
 export const PARTS: Part[] = [
     {
         id: 'p1',
-        name: { ar: 'صف أول', en: 'First tier' },
-        short: { ar: 'صف أول', en: 'First tier' },
+        name: { ar: 'أوكسترا', en: 'Orchestra' },
+        short: { ar: 'أوكسترا', en: 'Orchestra' },
         rows: { ar: 'الصفوف A–H', en: 'Rows A–H' },
-        price: 350,
+        price: 150,
     },
     {
         id: 'p2',
-        name: { ar: 'صف ثاني', en: 'Second tier' },
-        short: { ar: 'صف ثاني', en: 'Second tier' },
+        name: { ar: 'لوج', en: 'Loge' },
+        short: { ar: 'لوج', en: 'Loge' },
         rows: { ar: 'الصفوف I–R', en: 'Rows I–R' },
-        price: 300,
+        price: 100,
     },
     {
         id: 'p3',
         name: { ar: 'بلكون', en: 'Balcony' },
         short: { ar: 'بلكون', en: 'Balcony' },
         rows: { ar: 'الصفوف A–H', en: 'Rows A–H' },
-        price: 250,
+        price: 50,
     },
 ];
 
